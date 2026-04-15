@@ -330,13 +330,16 @@
     const startDraw = (e) => {
         const p = getPos(e); 
 
-        // === УЧИТЕЛСКИ ТРИК (SHIFT + КЛИК) ===
+        // === УЧИТЕЛСКИ ТРИК (SHIFT + КЛИК) с логиката за широки букви ===
         if (e.shiftKey) {
             const h = canvas.height;
             const rowH = Math.min(90, h / 4.5);
             const baseLine = (h / 2) + rowH/2;
-            let isCap = p.x < canvas.width / 2;
-            let baseX = isCap ? (canvas.width/2 - rowH*1.2) : (canvas.width/2 + rowH*1.2);
+            
+            let capBaseX = canvas.width/2 - rowH*1.2;
+            let lowBaseX = canvas.width/2 + rowH*1.2;
+            let isCap = Math.abs(p.x - capBaseX) < Math.abs(p.x - lowBaseX);
+            let baseX = isCap ? capBaseX : lowBaseX;
             
             let resX = Math.round(p.x - baseX);
             let resY = Math.round(p.y - baseLine);
@@ -346,13 +349,56 @@
             return;
         }
 
+        // === НОВО: ЗАБРАНА ЗА ПИСАНЕ ОТ ГРЕШНО МЯСТО ===
+        const h = canvas.height;
+        const rowH = Math.min(90, h / 4.5);
+        const baseLine = (h / 2) + rowH/2;
+        const conf = letterConfig[currentLetter];
+        
+        let canStart = false;
+        
+        if(conf) {
+            let capBaseX = canvas.width/2 - rowH*1.2;
+            let lowBaseX = canvas.width/2 + rowH*1.2;
+            
+            const checkDistance = (points, baseX) => {
+                if(!points) return;
+                points.forEach(pt => {
+                    // Ако кликът е на по-малко от 45 пиксела от точката, позволяваме
+                    if(Math.hypot(p.x - (baseX + pt.x), p.y - (baseLine + pt.y)) < 45) {
+                        canStart = true;
+                    }
+                });
+            };
+            
+            checkDistance(conf.cap, capBaseX);
+            checkDistance(conf.low, lowBaseX);
+        }
+
+        // Ако не сме уцелили точката -> спираме писането и показваме съобщение
+        if(!canStart && conf && (conf.cap.length > 0 || conf.low.length > 0)) {
+            let toast = document.getElementById('error-toast');
+            if(!toast) {
+                // Създаваме красиво съобщение в движение, без да пипаме HTML нагоре
+                toast = document.createElement('div');
+                toast.id = 'error-toast';
+                toast.innerHTML = 'ЗАПОЧНИ ОТ ОРАНЖЕВАТА ТОЧКА!';
+                toast.style.cssText = 'position:fixed; top:80px; left:50%; transform:translateX(-50%); background:#e67e22; color:white; padding:12px 25px; border-radius:30px; font-weight:bold; z-index:5000; box-shadow:0 5px 15px rgba(0,0,0,0.2); transition: 0.3s;';
+                document.body.appendChild(toast);
+            }
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 2000);
+            return; // Това е ключът: ПРЕКРАТЯВА изпълнението и не пуска химикала
+        }
+        // ===============================================
+
         isDrawing = true; 
         hasDrawn = true; 
         ctx.beginPath(); 
         ctx.moveTo(p.x, p.y);
     };
 
-    const moveDraw = (e) => {
+           const moveDraw = (e) => {
         if (!isDrawing) return;
         const p = getPos(e);
         ctx.lineTo(p.x, p.y); 
